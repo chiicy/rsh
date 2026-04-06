@@ -1,0 +1,4 @@
+{
+  "files": [],
+  "references": [{ "path": "./packages/sash" }, { "path": "./packages/imash" }]
+}

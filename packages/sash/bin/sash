@@ -1,0 +1,6 @@
+#!/bin/sh
+
+PACKAGE_DIR="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
+WORKSPACE_ROOT="$(CDPATH= cd -- "$PACKAGE_DIR/../.." && pwd)"
+
+exec node "$WORKSPACE_ROOT/node_modules/tsx/dist/cli.mjs" "$PACKAGE_DIR/src/cli.ts" "$@"

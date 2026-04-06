@@ -1,0 +1,29 @@
+{
+  "name": "rsh",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Remote shell monorepo for SSH-backed and future IMA-backed runtimes",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "postinstall": "node packages/sash/scripts/postinstall.mjs && node packages/imash/scripts/postinstall.mjs",
+    "test": "npm run test --workspaces --if-present",
+    "test:watch": "npm run test:watch --workspace @rsh/sash",
+    "test:coverage": "npm run test:coverage --workspace @rsh/sash"
+  },
+  "keywords": [
+    "remote-shell",
+    "ssh",
+    "monorepo"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^25.5.2",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
+  }
+}

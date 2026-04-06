@@ -1,0 +1,168 @@
+#!/bin/sh
+
+ROOT_DIR="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
+DEFAULT_CONFIG=""
+
+find_default_config() {
+  search_dir="$1"
+
+  while [ -n "$search_dir" ] && [ "$search_dir" != "/" ]; do
+    for candidate in \
+      "$search_dir/.rsh/config.json" \
+      "$search_dir/.sash/config.local.json" \
+      "$search_dir/sash.config.json" \
+      "$search_dir/.sash/config.json"
+    do
+      if [ -f "$candidate" ]; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    done
+
+    parent_dir=$(dirname "$search_dir")
+    if [ "$parent_dir" = "$search_dir" ]; then
+      break
+    fi
+    search_dir="$parent_dir"
+  done
+
+  return 1
+}
+
+DEFAULT_CONFIG="$(find_default_config "$PWD")"
+if [ -z "$DEFAULT_CONFIG" ]; then
+  DEFAULT_CONFIG="$(find_default_config "$ROOT_DIR")"
+fi
+
+case "$1" in
+  --path)
+    printf '%s/bin\n' "$ROOT_DIR"
+    ;;
+  --help)
+    cat <<'EOF'
+Usage: sash-env [--path]
+
+Without flags, prints shell exports that prepend this repo's bin/ directory to PATH.
+Use it like:
+
+  eval "$(./bin/sash-env)"
+
+With --path, prints only the bin/ directory path.
+EOF
+    ;;
+  *)
+    printf 'export PATH="%s/bin:$PATH"\n' "$ROOT_DIR"
+    printf 'export SASH_ROOT="%s"\n' "$ROOT_DIR"
+    printf 'export SASH_SHELL="%s/bin/sash"\n' "$ROOT_DIR"
+    if [ -n "$DEFAULT_CONFIG" ]; then
+      printf 'export SASH_CONFIG="${SASH_CONFIG:-%s}"\n' "$DEFAULT_CONFIG"
+    fi
+    cat <<'EOF'
+__sash_has_remote_arg() {
+  local arg
+
+  for arg in "$@"; do
+    case "$arg" in
+      /remote|/remote/*)
+        return 0
+        ;;
+    esac
+  done
+
+  return 1
+}
+
+__sash_join_quoted_args() {
+  local quoted=""
+  local arg
+
+  for arg in "$@"; do
+    if [ -n "$quoted" ]; then
+      quoted="$quoted "
+    fi
+    quoted="$quoted$(printf '%q' "$arg")"
+  done
+
+  printf '%s' "$quoted"
+}
+
+__sash_capture_alias_body() {
+  local name="$1"
+  local line
+
+  line="$(alias "$name" 2>/dev/null)" || return 1
+  eval "printf '%s' ${line#*=}"
+}
+
+__sash_run_local_command() {
+  local cmd="$1"
+  shift
+
+  local alias_var="__sash_alias_${cmd}"
+  local alias_body=""
+  local quoted_args
+
+  eval "alias_body=\${$alias_var:-}"
+  if [ -n "$alias_body" ]; then
+    case "$alias_body" in
+      "$cmd"|"$cmd "*)
+        alias_body="command $alias_body"
+        ;;
+    esac
+    quoted_args="$(__sash_join_quoted_args "$@")"
+    eval "$alias_body${quoted_args:+ $quoted_args}"
+  else
+    command "$cmd" "$@"
+  fi
+}
+
+__sash_exec_command() {
+  local cmd="$1"
+  shift
+  local shell_path="${RSH_SHELL:-${SASH_SHELL:-}}"
+  local config_path="${RSH_CONFIG:-${SASH_CONFIG:-}}"
+
+  local script="$cmd"
+  local quoted_args
+  quoted_args="$(__sash_join_quoted_args "$@")"
+  if [ -n "$quoted_args" ]; then
+    script="$script $quoted_args"
+  fi
+
+  if [ -n "$config_path" ] && [ -f "$config_path" ]; then
+    "$shell_path" --config "$config_path" -lc "$script"
+  else
+    "$shell_path" -lc "$script"
+  fi
+}
+
+sashc() {
+  if [ $# -eq 0 ]; then
+    printf '%s\n' 'usage: sashc <command...>' >&2
+    return 2
+  fi
+
+  __sash_exec_command "$@"
+}
+EOF
+    for cmd in ls cat grep find head tail wc sed awk stat readlink realpath du; do
+      cat <<EOF
+__sash_alias_$cmd=""
+if __sash_alias_$cmd="\$(__sash_capture_alias_body "$cmd")"; then
+  unalias $cmd 2>/dev/null || true
+else
+  __sash_alias_$cmd=""
+fi
+
+function $cmd {
+  if __sash_has_remote_arg "\$@"; then
+    __sash_exec_command "$cmd" "\$@"
+  else
+    __sash_run_local_command "$cmd" "\$@"
+  fi
+}
+
+EOF
+    done
+    ;;
+esac

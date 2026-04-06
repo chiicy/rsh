@@ -1,0 +1,36 @@
+{
+  "name": "@rsh/sash",
+  "version": "0.1.0",
+  "description": "SSH-backed remote bash runtime for the rsh monorepo",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "sash": "bin/sash",
+    "sash-env": "bin/sash-env"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "postinstall": "node scripts/postinstall.mjs",
+    "test": "vitest run -c vitest.config.ts",
+    "test:watch": "vitest -c vitest.config.ts",
+    "test:coverage": "vitest run -c vitest.config.ts --coverage"
+  },
+  "keywords": [
+    "ssh",
+    "bash",
+    "remote",
+    "filesystem",
+    "just-bash"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "just-bash": "^2.14.0"
+  }
+}
